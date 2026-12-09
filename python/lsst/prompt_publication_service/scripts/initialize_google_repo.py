@@ -23,6 +23,7 @@
 from tempfile import TemporaryDirectory
 
 import click
+import sqlalchemy
 
 from lsst.daf.butler import Butler, CollectionType, Config
 from lsst.pipe.base import Instrument
@@ -36,7 +37,7 @@ from ..tasks.publish_to_google import OUTPUT_TAGGED_COLLECTION
 @click.argument("schema")
 def initialize_google_repo(source_repo: str, database_uri: str, schema: str) -> None:
     """Initialize the basic contents of an end-user repository (LSSTCam
-    instrument records, skymap dimension records, and collection chains.),
+    instrument records, skymap dimension records, and collection chains),
     starting from an empty database.
 
     Parameters
@@ -46,7 +47,7 @@ def initialize_google_repo(source_repo: str, database_uri: str, schema: str) -> 
     database_uri
         Postgres URI for the database server that will be written into.
     schema
-        Database schema name that the new repository will be written into.
+        Database schema name that the new repository will use .
     """
     with TemporaryDirectory() as target_repo, Butler.from_config(source_repo) as source_butler:
         # Create a temporary Butler repo to connect us to the database during
@@ -62,7 +63,11 @@ def initialize_google_repo(source_repo: str, database_uri: str, schema: str) -> 
             "root": "<butlerRoot>",
             "records": {"table": "file_datastore_records"},
         }
+        print("Initializing repo")
         Butler.makeRepo(target_repo, config)
+
+        print("Configuring database permissions")
+        _grant_permissions(database_uri, schema)
 
         with Butler.from_config(target_repo, writeable=True) as target_butler:
             print("Registering LSSTCam instrument")
@@ -108,7 +113,58 @@ def initialize_google_repo(source_repo: str, database_uri: str, schema: str) -> 
                 print(f"Inserting {dimension} records")
                 target_butler.registry.insertDimensionData(dimension, *records, replace=True)
 
-            print("Done")
+    print("Done")
+
+
+READ_ONLY_USER = "butler"
+"""User used by Butler Server to read the repository."""
+
+READ_WRITE_USER = "prompt_pub"
+"""User used by prompt publication service to update the repository."""
+
+
+def _grant_permissions(database_uri: str, schema: str) -> None:
+    """Grant Postgres permissions on the Butler DB to Butler Server and
+    Prompt Publication users.
+    """
+    engine = sqlalchemy.create_engine(database_uri)
+    try:
+        quote = engine.dialect.identifier_preparer.quote
+        s = quote(schema)
+        ro = quote(READ_ONLY_USER)
+        rw = quote(READ_WRITE_USER)
+        statements = [
+            # ALTER DEFAULT PRIVILEGES FOR ROLE requires membership in that
+            # role.
+            f"GRANT {rw} TO CURRENT_USER",
+            # Read/write user: full access to the schema and everything in it.
+            f"GRANT USAGE, CREATE ON SCHEMA {s} TO {rw}",
+            f"GRANT ALL PRIVILEGES ON ALL TABLES IN SCHEMA {s} TO {rw}",
+            f"GRANT ALL PRIVILEGES ON ALL SEQUENCES IN SCHEMA {s} TO {rw}",
+            # Read-only user: can see the schema and read everything in it.
+            f"GRANT USAGE ON SCHEMA {s} TO {ro}",
+            f"GRANT SELECT ON ALL TABLES IN SCHEMA {s} TO {ro}",
+            f"GRANT SELECT ON ALL SEQUENCES IN SCHEMA {s} TO {ro}",
+        ]
+        # Default privileges only apply to objects created by a specific role,
+        # so set them up both for the user running this script and for the
+        # read/write user (who will create new tables, e.g. when new dataset
+        # types are registered).
+        for creator in ("CURRENT_USER", rw):
+            prefix = f"ALTER DEFAULT PRIVILEGES FOR ROLE {creator} IN SCHEMA {s}"
+            statements.extend(
+                [
+                    f"{prefix} GRANT ALL PRIVILEGES ON TABLES TO {rw}",
+                    f"{prefix} GRANT ALL PRIVILEGES ON SEQUENCES TO {rw}",
+                    f"{prefix} GRANT SELECT ON TABLES TO {ro}",
+                    f"{prefix} GRANT SELECT ON SEQUENCES TO {ro}",
+                ]
+            )
+        with engine.begin() as connection:
+            for statement in statements:
+                connection.execute(sqlalchemy.text(statement))
+    finally:
+        engine.dispose()
 
 
 if __name__ == "__main__":
