@@ -72,6 +72,9 @@ class PublishTask(Task):
         )
         self._concurrency_semaphore = asyncio.BoundedSemaphore(self._MAX_CONCURRENCY)
 
+    def get_name(self) -> str:
+        return f"PublishTask({self._source_repository} -> {self._target_repository})"
+
     async def run(self, ctx: TaskContext) -> TaskRunResult[list[int]]:
         visits = await self._find_visits_to_publish(ctx)
         visit_ids = [visit.id for visit in visits]

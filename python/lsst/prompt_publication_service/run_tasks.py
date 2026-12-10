@@ -33,6 +33,10 @@ async def run_tasks(context: TaskContext, tasks: Iterable[Task]) -> None:
 
 async def _run_single_task(context: TaskContext, task: Task) -> None:
     while True:
-        result = await task.run(context)
+        try:
+            result = await task.run(context)
+        except Exception as e:
+            e.add_note(f"Exception raised while running task '{task.get_name()}'")
+            raise
         if result.result == "no-work-found":
             await asyncio.sleep(60)
