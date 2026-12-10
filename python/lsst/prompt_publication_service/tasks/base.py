@@ -51,4 +51,10 @@ class TaskRunResult[_T]:
 
 
 class Task[_T](Protocol):
+    def get_name(self) -> str:
+        """Return a human-readable name identifying this task instance, for
+        use in logs and error messages.
+        """
+        ...
+
     def run(self, ctx: TaskContext) -> Awaitable[TaskRunResult[_T]]: ...
