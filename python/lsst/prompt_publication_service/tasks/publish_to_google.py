@@ -25,7 +25,7 @@ import asyncio
 from dataclasses import dataclass
 
 import backoff
-from sqlalchemy import Select, select
+from sqlalchemy import Select, and_, select
 from sqlalchemy.exc import OperationalError
 
 from lsst.daf.butler import DataCoordinate, DatasetId
@@ -71,6 +71,9 @@ class PublishTask(Task):
             target_repository=target_repository,
         )
         self._concurrency_semaphore = asyncio.BoundedSemaphore(self._MAX_CONCURRENCY)
+
+    def get_name(self) -> str:
+        return f"PublishTask({self._source_repository} -> {self._target_repository})"
 
     async def run(self, ctx: TaskContext) -> TaskRunResult[list[int]]:
         visits = await self._find_visits_to_publish(ctx)
@@ -138,7 +141,10 @@ class PublishTask(Task):
             select(Dataset)
             .join(
                 PublishableDataset,
-                PublishableDataset.day_obs == visit.day_obs and PublishableDataset.dataset_id == Dataset.id,
+                and_(
+                    PublishableDataset.day_obs == visit.day_obs,
+                    PublishableDataset.dataset_id == Dataset.id,
+                ),
             )
             .where(
                 Dataset.instrument == visit.instrument,
@@ -148,14 +154,18 @@ class PublishTask(Task):
         )
 
     async def _publish_visit(self, ctx: TaskContext, visit: Visit) -> None:
+        visit_id = visit.id
         async with self._concurrency_semaphore:
+            self._log.info("start publish visit", visit_id=visit_id)
             datasets = await self._find_datasets_to_publish(ctx, visit)
+            self._log.info("visit datasets found", visit_id=visit_id, count=len(datasets))
             result = await asyncio.to_thread(self._publish_visit_sync, ctx, visit, datasets)
             async with ctx.state_database.session() as session:
                 session.add(visit)
                 visit.set_publication_status_column(self._target_repository, result.status)
                 await result.datasets.persist_transfer_result(session)
                 await session.commit()
+            self._log.info("done publish visit", visit_id=visit_id)
 
     @backoff.on_exception(backoff.expo, OperationalError, max_tries=5, max_time=60)
     def _publish_visit_sync(

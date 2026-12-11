@@ -53,6 +53,9 @@ class DimensionRecordCopyTask(Task):
             target_repository=target_repository,
         )
 
+    def get_name(self) -> str:
+        return f"DimensionRecordCopyTask({self._source_repository} -> {self._target_repository})"
+
     async def run(self, context: TaskContext) -> TaskRunResult[int]:
         rows = await self._find_records_to_unembargo(context.state_database)
         self._log.info("found rows", count=len(rows))

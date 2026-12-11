@@ -89,6 +89,9 @@ class TransferTask(Task):
         # concurrent file transfers is larger.
         self._concurrency_semaphore = asyncio.BoundedSemaphore(self._config.max_concurrency)
 
+    def get_name(self) -> str:
+        return f"TransferTask({self._config.source_repository} -> {self._config.target_repository})"
+
     async def run(self, ctx: TaskContext) -> TaskRunResult[list[DatasetId]]:
         datasets = await self._config.dataset_lookup_function(ctx.dataset_config, ctx.state_database)
         self._log.info("datasets found", count=len(datasets))

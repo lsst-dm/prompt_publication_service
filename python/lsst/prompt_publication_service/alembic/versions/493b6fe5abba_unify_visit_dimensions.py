@@ -60,8 +60,12 @@ def upgrade() -> None:
         """)
 
     op.alter_column("dataset", "visit", existing_type=sa.BIGINT(), nullable=False)
-    op.drop_constraint(op.f("dataset_exposure_instrument_fkey"), "dataset", type_="foreignkey")
-    op.drop_constraint(op.f("dataset_group_instrument_fkey"), "dataset", type_="foreignkey")
+    op.drop_constraint(op.f("dataset_exposure_exposure"), "dataset", type_="foreignkey", if_exists=True)
+    op.drop_constraint(op.f("dataset_group_group"), "dataset", type_="foreignkey", if_exists=True)
+    op.drop_constraint(
+        op.f("dataset_exposure_instrument_fkey"), "dataset", type_="foreignkey", if_exists=True
+    )
+    op.drop_constraint(op.f("dataset_group_instrument_fkey"), "dataset", type_="foreignkey", if_exists=True)
     op.drop_column("dataset", "exposure")
     op.drop_column("dataset", "group")
 
