@@ -253,7 +253,7 @@ class Dataset(Base):
     """Name of Butler DatasetType."""
     instrument: Mapped[str] = mapped_column(nullable=True)
     """Instrument name from the Butler."""
-    visit: Mapped[int] = mapped_column(types.BigInteger)
+    visit: Mapped[int] = mapped_column(types.BigInteger, index=True)
     """Visit ID from the Butler."""
     butler_data_id: Mapped[dict[str, str | int] | None] = mapped_column(JSON, nullable=True)
     """The portion of the Butler "required data ID" (metadata primary keys)

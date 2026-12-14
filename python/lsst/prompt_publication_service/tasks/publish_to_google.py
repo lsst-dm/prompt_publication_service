@@ -25,7 +25,7 @@ import asyncio
 from dataclasses import dataclass
 
 import backoff
-from sqlalchemy import Select, select
+from sqlalchemy import Select, and_, select
 from sqlalchemy.exc import OperationalError
 
 from lsst.daf.butler import DataCoordinate, DatasetId
@@ -141,7 +141,10 @@ class PublishTask(Task):
             select(Dataset)
             .join(
                 PublishableDataset,
-                PublishableDataset.day_obs == visit.day_obs and PublishableDataset.dataset_id == Dataset.id,
+                and_(
+                    PublishableDataset.day_obs == visit.day_obs,
+                    PublishableDataset.dataset_id == Dataset.id,
+                ),
             )
             .where(
                 Dataset.instrument == visit.instrument,
