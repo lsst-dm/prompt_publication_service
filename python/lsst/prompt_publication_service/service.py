@@ -20,6 +20,7 @@
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 import asyncio
+import logging
 
 from pydantic import SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -34,6 +35,8 @@ from .run_tasks import run_tasks
 from .tasks.all import ALL_TASKS
 from .tasks.base import TaskContext
 from .tasks.impl.process_pool import initialize_worker_pool
+
+logging.basicConfig()
 
 
 class ServiceConfig(BaseSettings):
@@ -71,6 +74,8 @@ class ServiceConfig(BaseSettings):
     """Username for connection to the Kafka cluster."""
     kafka_password: SecretStr
     """Password for connection to the Kafka cluster."""
+    kafka_log_level: str = "WARNING"
+    """Python log level string ("INFO", "DEBUG", etc) for Kafka logging."""
     embargo_batch_file_directory: str
     """URI (in `lsst.resources.ResourcePath` format) to the directory where
     lists of ingested datasets are written by the Prompt Processing Butler
@@ -116,6 +121,7 @@ async def _ingest_from_kafka(
     """Background task that reads list of datasets from Kafka and
     ingests them in the state database.
     """
+    logging.getLogger("aiokafka").setLevel(config.kafka_log_level)
     async with (
         KafkaReader(
             bootstrap_servers=config.kafka_server,
