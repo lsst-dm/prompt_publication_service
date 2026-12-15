@@ -112,10 +112,10 @@ class TestRegistration(unittest.IsolatedAsyncioTestCase):
                 datasets = list(await session.scalars(select(Dataset)))
                 self.assertEqual(len(datasets), 5)
                 visit_datasets = [d for d in datasets if d.dataset_type == VISIT_DATASET_TYPE]
-                visit_datasets.sort(key=lambda d: d.visit)
+                visit_datasets.sort(key=lambda d: d.visit or 0)
                 nonvisit_datasets = [d for d in datasets if d.dataset_type == NONVISIT_DATASET_TYPE]
                 exposure_datasets = [d for d in datasets if d.dataset_type == EXPOSURE_DATASET_TYPE]
-                exposure_datasets.sort(key=lambda d: d.visit)
+                exposure_datasets.sort(key=lambda d: d.visit or 0)
 
             self.assertEqual(len(visit_datasets), 2)
             self.assertEqual(visit_datasets[0].id, pvi1.id)

@@ -246,8 +246,23 @@ class _VisitMapper:
                 else {}
             )
 
-    def get_visit_record(self, ref: DatasetRef) -> DimensionRecord:
-        """Return the visit record corresponding to the given dataset."""
+    def get_visit_record(self, ref: DatasetRef) -> DimensionRecord | None:
+        """Return the visit record corresponding to the given dataset, or
+        `None` if the dataset is not associated with a visit (e.g. a per-day
+        or per-run dataset.)
+
+        Raises
+        ------
+        ValueError
+            If the dataset has a visit, exposure, or group dimension but the
+            corresponding visit record could not be found.
+        """
+        required_dimensions = ref.datasetType.dimensions.required
+        if not any(dimension in required_dimensions for dimension in ("visit", "exposure", "group")):
+            # This is a per-day or per-run dataset without any association to
+            # a visit.
+            return None
+
         visit_id = _get_dimension_data_id("visit", ref)
         if visit_id is None:
             exposure_id = _get_dimension_data_id("exposure", ref)
@@ -265,9 +280,12 @@ class _VisitMapper:
 
         raise ValueError(f"Failed to find visit record corresponding to dataset {ref}.")
 
-    def get_visit_id(self, ref: DatasetRef) -> int:
+    def get_visit_id(self, ref: DatasetRef) -> int | None:
         """Return the visit ID corresponding to the given dataset."""
-        visit_id = self.get_visit_record(ref).dataId["visit"]
+        visit = self.get_visit_record(ref)
+        if visit is None:
+            return None
+        visit_id = visit.dataId["visit"]
         assert isinstance(visit_id, int), "Visit IDs are expected to be integers"
         return visit_id
 
