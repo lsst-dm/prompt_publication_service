@@ -28,9 +28,6 @@ from sqlalchemy import select
 from structlog.testing import capture_logs
 
 from lsst.daf.butler import Butler, CollectionType
-from lsst.prompt_publication_service.configs.prompt_processing_outputs import (
-    PROMPT_PROCESSING_OUTPUT_CONFIG,
-)
 from lsst.prompt_publication_service.register import register_dataset_batch_file
 from lsst.prompt_publication_service.register_daytime_ap import register_daytime_ap_output
 from lsst.prompt_publication_service.schema import (
@@ -50,6 +47,7 @@ from lsst.prompt_publication_service.test_utils import (
     EXPOSURE2,
     EXPOSURE_DATASET_TYPE,
     NONVISIT_DATASET_TYPE,
+    TEST_DATASET_CONFIG,
     UNPUBLISHED_VISIT_DATASET_TYPE,
     VISIT1,
     VISIT2,
@@ -271,7 +269,7 @@ class TestRegistration(unittest.IsolatedAsyncioTestCase):
         await register_daytime_ap_output(
             self.db,
             self.butler,
-            PROMPT_PROCESSING_OUTPUT_CONFIG,
+            TEST_DATASET_CONFIG,
             DAY_OBS,
             chained_collection,
         )
@@ -338,7 +336,7 @@ class TestRegistration(unittest.IsolatedAsyncioTestCase):
         await register_daytime_ap_output(
             self.db,
             self.butler,
-            PROMPT_PROCESSING_OUTPUT_CONFIG,
+            TEST_DATASET_CONFIG,
             DAY_OBS,
             "run2",
         )

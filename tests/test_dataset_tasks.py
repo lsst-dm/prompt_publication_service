@@ -37,6 +37,7 @@ from lsst.prompt_publication_service.test_utils import (
     EXPOSURE1,
     EXPOSURE_DATASET_TYPE,
     NONVISIT_DATASET_TYPE,
+    TEST_EMBARGO_PERIOD_HOURS,
     UNPUBLISHED_VISIT_DATASET_TYPE,
     VISIT1,
     VISIT2,
@@ -184,7 +185,7 @@ class TestDatasetTransfer(unittest.IsolatedAsyncioTestCase):
                 [],
             )
 
-        with DateTimeSource.mock_current_time(between_visit_time, 80) as time:
+        with DateTimeSource.mock_current_time(between_visit_time, TEST_EMBARGO_PERIOD_HOURS) as time:
             # Embargo period is finished for the first visit, but not the
             # second.
 

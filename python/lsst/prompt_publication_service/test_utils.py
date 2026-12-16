@@ -31,7 +31,7 @@ from sqlalchemy import select
 
 from lsst.daf.butler import Butler, Config, DatasetType, LabeledButlerFactory
 
-from .configs.prompt_processing_outputs import PROMPT_PROCESSING_OUTPUT_CONFIG
+from .config import DatasetTypeConfiguration, DatasetTypeConfigurationItem
 from .database import Database
 from .schema import Dataset, Visit
 from .tasks.base import TaskContext
@@ -99,6 +99,35 @@ UNPUBLISHED_VISIT_DATASET_TYPE = "template_detector"
 NONVISIT_DATASET_TYPE = "regionTimeInfo"
 EXPOSURE_DATASET_TYPE = "isr_log"
 
+TEST_EMBARGO_PERIOD_HOURS = 80
+"""Embargo period used for the "pixel" dataset types in `TEST_DATASET_CONFIG`.
+"""
+
+TEST_DATASET_CONFIG = DatasetTypeConfiguration(
+    {
+        # Pixel dataset that is subject to embargo, and published to Google.
+        VISIT_DATASET_TYPE: DatasetTypeConfigurationItem(
+            embargo_period_hours=TEST_EMBARGO_PERIOD_HOURS, publish_to_public=True, retention_period_days=30
+        ),
+        # Pixel dataset that is subject to embargo, but is not published.
+        UNPUBLISHED_VISIT_DATASET_TYPE: DatasetTypeConfigurationItem(
+            embargo_period_hours=TEST_EMBARGO_PERIOD_HOURS, publish_to_public=False, retention_period_days=30
+        ),
+        # Non-pixel dataset that is not published.
+        EXPOSURE_DATASET_TYPE: DatasetTypeConfigurationItem(
+            embargo_period_hours=0, publish_to_public=False, retention_period_days="forever"
+        ),
+        # Non-pixel dataset that is published.
+        NONVISIT_DATASET_TYPE: DatasetTypeConfigurationItem(
+            embargo_period_hours=0, publish_to_public=True, retention_period_days=30
+        ),
+    }
+)
+"""Dataset type configuration covering the dataset types registered by
+`register_test_dataset_types`, used in place of the production configuration
+so that changes to it do not affect the tests.
+"""
+
 
 @dataclass(frozen=True)
 class TestVisitOrExposure:
@@ -163,7 +192,7 @@ async def setup_task_context_with_empty_repos() -> AsyncIterator[TaskContext]:
         worker_pool = exit_stack.enter_context(initialize_worker_pool(repo_paths))
         state_database = await exit_stack.enter_async_context(create_publication_state_db())
         yield TaskContext(
-            dataset_config=PROMPT_PROCESSING_OUTPUT_CONFIG,
+            dataset_config=TEST_DATASET_CONFIG,
             butler_factory=butler_factory,
             state_database=state_database,
             worker_pool=worker_pool,
